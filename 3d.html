@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Нічна Засніжена Вулиця — З новим роком SYM sqad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Marck+Script&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050914;
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    #scene-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* М'яка віньєтка по краях екрана */
+    .scene-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 35%, transparent 48%, rgba(3, 6, 15, 0.58) 100%),
+        linear-gradient(to bottom, rgba(3, 6, 15, 0.42) 0%, transparent 24%, transparent 78%, rgba(3, 6, 15, 0.62) 100%);
+      z-index: 5;
+    }
+
+    /* Заголовок зверху */
+    .hero-banner {
+      position: fixed;
+      top: clamp(14px, 3vh, 34px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-18px);
+      width: min(92vw, 960px);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      filter: blur(8px);
+      transition: opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 1.6s cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 15;
+    }
+
+    .hero-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      filter: blur(0);
+    }
+
+    .hero-title {
+      font-family: 'Marck Script', 'Inter', cursive, sans-serif;
+      font-size: clamp(2.1rem, 6.2vw, 4.7rem);
+      line-height: 1.08;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      color: #fff8e7;
+      text-shadow:
+        0 0 18px rgba(255, 204, 112, 0.65),
+        0 0 42px rgba(255, 166, 64, 0.35),
+        0 4px 18px rgba(0, 0, 0, 0.85);
+    }
+
+    .hero-squad {
+      display: inline-block;
+      margin-left: 0.18em;
+      background: linear-gradient(135deg, #fff3b0 0%, #ffd166 45%, #ff9f43 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 14px rgba(255, 193, 94, 0.55));
+    }
+
+    .hero-subtitle {
+      margin-top: 4px;
+      font-size: clamp(0.72rem, 1.5vw, 0.92rem);
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(219, 234, 254, 0.72);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Нижня панель керування */
+    .bottom-hud {
+      position: fixed;
+      bottom: clamp(12px, 2.5vh, 24px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: min(94vw, 760px);
+      z-index: 20;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      background: rgba(10, 17, 34, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(10px);
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(30, 46, 82, 0.88) 0%, rgba(15, 25, 48, 0.92) 100%);
+      border: 1px solid rgba(255, 214, 138, 0.35);
+      color: #fef3c7;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 224, 158, 0.65);
+      box-shadow: 0 8px 24px rgba(255, 190, 90, 0.2);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 10px #fbbf24;
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.28); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Основне полотно Three.js -->
+  <canvas id="scene-canvas"></canvas>
+  <div class="scene-vignette"></div>
+
+  <!-- Святковий напис зверху -->
+  <header id="greeting-banner" class="hero-banner" aria-live="polite">
+    <h1 class="hero-title">
+      З новим роком <span class="hero-squad">SYM sqad</span>
+    </h1>
+    <p class="hero-subtitle">Зимова нічна вулиця • Свято починається</p>
+  </header>
+
+  <!-- Компактна панель керування знизу -->
+  <div class="bottom-hud">
+    <div class="hud-pill">
+      <span class="status-dot" id="santa-dot"></span>
+      <span id="santa-timer-text">Санта та олені вилетять за 10 с</span>
+    </div>
+    <button id="btn-replay" class="hud-btn" type="button">Повторити старт</button>
+    <button id="btn-santa-now" class="hud-btn" type="button">Запустити Санту</button>
+    <button id="btn-reset-view" class="hud-btn" type="button">Скинути камеру</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Перевірка наявності WebGL та Three.js
+      if (typeof THREE === 'undefined') {
+        document.body.innerHTML = '<div style="padding:24px;color:#fff;">Не вдалося завантажити Three.js.</div>';
+        return;
+      }
+
+      const canvas = document.getElementById('scene-canvas');
+
+      // Детермінований генератор випадкових чисел для стабільної геометрії вулиці
+      function createRng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+      const rand = createRng(20261231);
+
+      // =========================================================================
+      // 1. ІНІЦІАЛІЗАЦІЯ СЦЕНИ, КАМЕРИ ТА РЕНДЕРЕРУ
+      // =========================================================================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060b19);
+      scene.fog = new THREE.FogExp2(0x070d1e, 0.0145);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        240
+      );
+
+      const DEFAULT_CAM_POS = new THREE.Vector3(0.0, 5.2, 24.5);
+      const DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 4.4, -7.0);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+      } catch (err) {
+        document.body.innerHTML = '<div style="padding:24px;color:#fff;">Помилка ініціалізації WebGL: ' + err.message + '</div>';
+        return;
+      }
+
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+
+      // Керування камерою мишею / дотиком (обертання навколо та наближення)
+      const camState = {
+        target: DEFAULT_CAM_TARGET.clone(),
+        spherical: new THREE.Spherical(),
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        userMoved: false,
+        autoReturnTimer: 0
+      };
+
+      function syncSphericalFromCamera() {
+        const offset = camera.position.clone().sub(camState.target);
+        camState.spherical.setFromVector3(offset);
+        camState.spherical.radius = THREE.MathUtils.clamp(camState.spherical.radius, 9, 44);
+        camState.spherical.phi = THREE.MathUtils.clamp(camState.spherical.phi, 0.42, Math.PI * 0.485);
+      }
+      syncSphericalFromCamera();
+
+      function applySphericalToCamera() {
+        const offset = new THREE.Vector3().setFromSpherical(camState.spherical);
+        camera.position.copy(camState.target).add(offset);
+        camera.lookAt(camState.target);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        camState.isDragging = true;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        camState.userMoved = true;
+        camState.autoReturnTimer = 0;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!camState.isDragging) return;
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+
+        camState.spherical.theta -= dx * 0.0055;
+        camState.spherical.phi -= dy * 0.0045;
+        camState.spherical.theta = THREE.MathUtils.clamp(camState.spherical.theta, -0.95, 0.95);
+        camState.spherical.phi = THREE.MathUtils.clamp(camState.spherical.phi, 0.45, Math.PI * 0.48);
+        applySphericalToCamera();
+      });
+
+      window.addEventListener('pointerup', () => {
+        camState.isDragging = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.userMoved = true;
+        camState.autoReturnTimer = 0;
+        camState.spherical.radius += e.deltaY * 0.012;
+        camState.spherical.radius = THREE.MathUtils.clamp(camState.spherical.radius, 11, 40);
+        applySphericalToCamera();
+      }, { passive: false });
+
+      // =========================================================================
+      // 2. ОСВІТЛЕННЯ, МІСЯЦЬ ТА ЗОРЯНЕ НЕБО
+      // =========================================================================
+      const hemiLight = new THREE.HemisphereLight(0x3b5998, 0x18243b, 0.45);
+      scene.add(hemiLight);
+
+      const moonLight = new THREE.DirectionalLight(0xa5c8ff, 1.35);
+      moonLight.position.set(-24, 34, -36);
+      moonLight.castShadow = true;
+      moonLight.shadow.mapSize.width = 2048;
+      moonLight.shadow.mapSize.height = 2048;
+      moonLight.shadow.camera.near = 5;
+      moonLight.shadow.camera.far = 120;
+      const dShadow = 36;
+      moonLight.shadow.camera.left = -dShadow;
+      moonLight.shadow.camera.right = dShadow;
+      moonLight.shadow.camera.top = dShadow;
+      moonLight.shadow.camera.bottom = -dShadow;
+      moonLight.shadow.bias = -0.0005;
+      scene.add(moonLight);
+
+      // Тепле підсвічування вулиці від ялинок та ліхтарів
+      const streetWarmLight = new THREE.PointLight(0xffb454, 1.8, 42, 1.4);
+      streetWarmLight.position.set(0, 4.5, -2);
+      scene.add(streetWarmLight);
+
+      // Місяць з м'яким гало
+      const moonGroup = new THREE.Group();
+      moonGroup.position.set(-26, 25, -72);
+
+      const moonDisc = new THREE.Mesh(
+        new THREE.SphereGeometry(4.2, 32, 32),
+        new THREE.MeshBasicMaterial({ color: 0xfff6d6 })
+      );
+      moonGroup.add(moonDisc);
+
+      const moonHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(6.8, 32, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0x9ec5ff,
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      moonGroup.add(moonHalo);
+      scene.add(moonGroup);
+
+      // Зірки різної яскравості
+      const starCount = 1400;
+      const starPositions = new Float32Array(starCount * 3);
+      const starColors = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount; i++) {
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(rand() * 0.88 + 0.08);
+        const radius = 85 + rand() * 45;
+        starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        starPositions[i * 3 + 1] = Math.abs(radius * Math.cos(phi)) + 6;
+        starPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta) - 20;
+
+        const tint = 0.78 + rand() * 0.22;
+        starColors[i * 3] = tint;
+        starColors[i * 3 + 1] = tint * (0.94 + rand() * 0.06);
+        starColors[i * 3 + 2] = Math.min(1, tint * 1.08);
+      }
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+      const starMat = new THREE.PointsMaterial({
+        size: 0.42,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      });
+      const stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+
+      // =========================================================================
+      // 3. ЗАСНІЖЕНА ЗЕМЛЯ ТА БАГАТОШАРОВІ 3D-СУГРОБИ
+      // =========================================================================
+      const snowGroundMat = new THREE.MeshStandardMaterial({
+        color: 0xdce8f8,
+        roughness: 0.85,
+        metalness: 0.04
+      });
+
+      const snowDriftMat = new THREE.MeshStandardMaterial({
+        color: 0xe9f2fc,
+        roughness: 0.78,
+        metalness: 0.03
+      });
+
+      const snowCapMat = new THREE.MeshStandardMaterial({
+        color: 0xf5f9ff,
+        roughness: 0.72,
+        metalness: 0.02
+      });
+
+      // Базова рельєфна земля з плавними хвилями снігу
+      const groundGeo = new THREE.PlaneGeometry(140, 120, 96, 84);
+      groundGeo.rotateX(-Math.PI / 2);
+      const gPos = groundGeo.attributes.position;
+      for (let i = 0; i < gPos.count; i++) {
+        const x = gPos.getX(i);
+        const z = gPos.getZ(i);
+        // Невелика дорога по центру з легкими коліями та снігом по боках
+        const roadFactor = Math.exp(-(x * x) / 36);
+        const wave =
+          Math.sin(x * 0.22 + z * 0.14) * 0.28 +
+          Math.cos(x * 0.41 - z * 0.27) * 0.14;
+        const sideBank = (1 - roadFactor) * (0.45 + Math.sin(z * 0.25 + x * 0.15) * 0.22);
+        gPos.setY(i, wave * 0.55 + sideBank);
+      }
+      groundGeo.computeVertexNormals();
+      const groundMesh = new THREE.Mesh(groundGeo, snowGroundMat);
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+
+      // Багатошарові об'ємні 3D-сугроби (нижній широкий шар + верхній пухкий гребінь)
+      function addLayeredDrift(x, z, rx, ry, rz, rotY) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+        group.rotation.y = rotY;
+
+        const baseGeo = new THREE.SphereGeometry(1, 20, 14);
+        const baseMesh = new THREE.Mesh(baseGeo, snowDriftMat);
+        baseMesh.scale.set(rx, ry * 0.65, rz);
+        baseMesh.position.y = ry * 0.22;
+        baseMesh.castShadow = true;
+        baseMesh.receiveShadow = true;
+        group.add(baseMesh);
+
+        const topGeo = new THREE.SphereGeometry(1, 18, 12);
+        const topMesh = new THREE.Mesh(topGeo, snowCapMat);
+        topMesh.scale.set(rx * 0.74, ry * 0.52, rz * 0.72);
+        topMesh.position.set(rx * 0.08, ry * 0.52, rz * 0.05);
+        topMesh.castShadow = true;
+        topMesh.receiveShadow = true;
+        group.add(topMesh);
+
+        scene.add(group);
+      }
+
+      for (let i = 0; i < 46; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const dx = side * (4.5 + rand() * 24) + (rand() - 0.5) * 3;
+        const dz = -36 + rand() * 54;
+        const rx = 1.6 + rand() * 3.4;
+        const ry = 0.45 + rand() * 0.85;
+        const rz = 1.3 + rand() * 2.6;
+        addLayeredDrift(dx, dz, rx, ry, rz, rand() * Math.PI);
+      }
+
+      // =========================================================================
+      // 4. 3D-БУДИНКИ З ОБ'ЄМНИМИ СТІНАМИ, ДАХАМИ, ДИМАРЯМИ ТА ВІКНАМИ
+      // =========================================================================
+      const litWindowMaterials = [];
+
+      const wallColors = [0x263248, 0x33293a, 0x223843, 0x3a2e28, 0x28364e];
+      const darkWindowMat = new THREE.MeshStandardMaterial({
+        color: 0x0d1526,
+        roughness: 0.25,
+        metalness: 0.65
+      });
+      const frameMat = new THREE.MeshStandardMaterial({
+        color: 0xdbeafe,
+        roughness: 0.6
+      });
+      const chimneyMat = new THREE.MeshStandardMaterial({
+        color: 0x5c2c26,
+        roughness: 0.85
+      });
+
+      function createSteepRoofGeometry(width, depth, height) {
+        // Двосхилий об'ємний дах через ExtrudeGeometry
+        const shape = new THREE.Shape();
+        shape.moveTo(-width / 2, 0);
+        shape.lineTo(0, height);
+        shape.lineTo(width / 2, 0);
+        shape.closePath();
+
+        const extrudeSettings = {
+          steps: 1,
+          depth: depth,
+          bevelEnabled: true,
+          bevelThickness: 0.08,
+          bevelSize: 0.08,
+          bevelSegments: 2
+        };
+
+        const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        geo.translate(0, 0, -depth / 2);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      function buildHouse(cfg) {
+        const house = new THREE.Group();
+        house.position.set(cfg.x, 0, cfg.z);
+        house.rotation.y = cfg.rotY || 0;
+
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: cfg.wallColor,
+          roughness: 0.82,
+          metalness: 0.08
+        });
+
+        // Об'ємні стіни
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(cfg.w, cfg.h, cfg.d),
+          wallMat
+        );
+        body.position.y = cfg.h / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        house.add(body);
+
+        // Об'ємний дах
+        const roofGeo = createSteepRoofGeometry(cfg.w + 0.55, cfg.d + 0.55, cfg.roofH);
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.78,
+          metalness: 0.12
+        });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.y = cfg.h;
+        roof.castShadow = true;
+        roof.receiveShadow = true;
+        house.add(roof);
+
+        // Снігова шапка поверх схилів даху
+        const snowRoofGeo = createSteepRoofGeometry(cfg.w + 0.25, cfg.d + 0.25, cfg.roofH * 0.96);
+        const snowRoof = new THREE.Mesh(snowRoofGeo, snowCapMat);
+        snowRoof.position.y = cfg.h + 0.14;
+        snowRoof.castShadow = true;
+        snowRoof.receiveShadow = true;
+        house.add(snowRoof);
+
+        // Димар зі сніговою накладкою
+        const chimGroup = new THREE.Group();
+        chimGroup.position.set(cfg.chimX || cfg.w * 0.24, cfg.h + cfg.roofH * 0.55, cfg.chimZ || -cfg.d * 0.12);
+        const chimBody = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.85, 0.75), chimneyMat);
+        chimBody.castShadow = true;
+        chimGroup.add(chimBody);
+
+        const chimSnow = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.2, 0.86), snowCapMat);
+        chimSnow.position.y = 0.96;
+        chimGroup.add(chimSnow);
+        house.add(chimGroup);
+
+        // Вікна по фасаду (лише частина світиться теплим світлом, решта темні)
+        const cols = cfg.cols || 3;
+        const rows = cfg.rows || 2;
+        const winW = 0.95;
+        const winH = 1.15;
+        const frontZ = cfg.d / 2 + 0.04;
+
+        for (let r = 0; r < rows; r++) {
+          const wy = 1.65 + r * 2.35;
+          if (wy + winH * 0.6 > cfg.h - 0.3) continue;
+
+          for (let c = 0; c < cols; c++) {
+            const wx = ((c - (cols - 1) / 2) * (cfg.w - 1.6)) / Math.max(1, cols - 1);
+            const isLit = rand() < (cfg.litChance ?? 0.42);
+
+            const winHolder = new THREE.Group();
+            winHolder.position.set(wx, wy, frontZ);
+
+            // Рама вікна
+            const frame = new THREE.Mesh(
+              new THREE.BoxGeometry(winW + 0.16, winH + 0.16, 0.08),
+              frameMat
+            );
+            winHolder.add(frame);
+
+            // Скло
+            let paneMat = darkWindowMat;
+            if (isLit) {
+              const warmColor = rand() > 0.25 ? 0xffbe55 : 0xff9e3d;
+              const baseIntensity = 1.45 + rand() * 0.55;
+              paneMat = new THREE.MeshStandardMaterial({
+                color: 0xffe699,
+                emissive: new THREE.Color(warmColor),
+                emissiveIntensity: baseIntensity,
+                roughness: 0.2
+              });
+              litWindowMaterials.push({
+                mat: paneMat,
+                baseIntensity,
+                phase: rand() * Math.PI * 2
+              });
+            }
+
+            const pane = new THREE.Mesh(
+              new THREE.BoxGeometry(winW, winH, 0.1),
+              paneMat
+            );
+            pane.position.z = 0.02;
+            winHolder.add(pane);
+
+            // Перемички вікна
+            const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, winH, 0.12), frameMat);
+            vBar.position.z = 0.03;
+            winHolder.add(vBar);
+
+            const hBar = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.06, 0.12), frameMat);
+            hBar.position.z = 0.03;
+            winHolder.add(hBar);
+
+            // Підвіконня зі снігом
+            const sillSnow = new THREE.Mesh(
+              new THREE.BoxGeometry(winW + 0.22, 0.12, 0.22),
+              snowCapMat
+            );
+            sillSnow.position.set(0, -winH / 2 - 0.06, 0.08);
+            winHolder.add(sillSnow);
+
+            house.add(winHolder);
+          }
+        }
+
+        scene.add(house);
+      }
+
+      const houseConfigs = [
+        { x: -16.5, z: -18.5, w: 7.4, h: 6.2, d: 6.2, roofH: 3.1, cols: 3, rows: 2, rotY: 0.14, wallColor: wallColors[0], litChance: 0.45 },
+        { x: -8.2,  z: -21.5, w: 6.8, h: 5.4, d: 5.8, roofH: 2.8, cols: 3, rows: 2, rotY: 0.06, wallColor: wallColors[1], litChance: 0.35 },
+        { x: 0.5,   z: -23.0, w: 8.2, h: 6.8, d: 6.4, roofH: 3.3, cols: 4, rows: 2, rotY: 0.0,  wallColor: wallColors[2], litChance: 0.5 },
+        { x: 9.2,   z: -20.8, w: 7.0, h: 5.6, d: 5.8, roofH: 2.9, cols: 3, rows: 2, rotY: -0.08, wallColor: wallColors[3], litChance: 0.4 },
+        { x: 17.5,  z: -17.8, w: 7.6, h: 6.4, d: 6.2, roofH: 3.2, cols: 3, rows: 2, rotY: -0.15, wallColor: wallColors[4], litChance: 0.45 }
+      ];
+      houseConfigs.forEach(buildHouse);
+
+      // =========================================================================
+      // 5. ОБ'ЄМНІ 3D-ЯЛИНКИ З ВИГНУТИМИ ГІЛКАМИ ТА НИТКАМИ ГІРЛЯНД
+      // =========================================================================
+      const trunkMat = new THREE.MeshStandardMaterial({
+        color: 0x3b2314,
+        roughness: 0.9
+      });
+
+      const needleMatPrimary = new THREE.MeshStandardMaterial({
+        color: 0x0f3d26,
+        roughness: 0.78,
+        metalness: 0.05
+      });
+
+      const needleMatSecondary = new THREE.MeshStandardMaterial({
+        color: 0x165334,
+        roughness: 0.75,
+        metalness: 0.05
+      });
+
+      const needleSnowMat = new THREE.MeshStandardMaterial({
+        color: 0xeef6ff,
+        roughness: 0.7,
+        metalness: 0.02
+      });
+
+      const garlandStrings = []; // Кожен елемент — окрема нитка гірлянди зі своїм часом вмикання
+
+      const garlandPalette = [
+        0xffcf56, // тепле золото
+        0xff595e, // рубіновий
+        0x4cc9f0, // крижаний блакитний
+        0x80ed99, // смарагдовий
+        0xff9f1c  // бурштиновий
+      ];
+
+      function buildDetailedPineTree(cfg) {
+        const tree = new THREE.Group();
+        tree.position.set(cfg.x, 0, cfg.z);
+        const scale = cfg.scale || 1;
+        tree.scale.setScalar(scale);
+
+        const trunkHeight = 5.6;
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.34, trunkHeight, 10),
+          trunkMat
+        );
+        trunk.position.y = trunkHeight / 2;
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        tree.add(trunk);
+
+        // Будуємо багато вигнутих розлогих гілок і хвойних пучків (без плоских конусів чи трикутників)
+        const tiers = 11;
+        for (let t = 0; t < tiers; t++) {
+          const progress = t / (tiers - 1); // 0 знизу -> 1 зверху
+          const yBase = 1.15 + progress * 4.25;
+          const branchLen = THREE.MathUtils.lerp(2.45, 0.42, Math.pow(progress, 0.85));
+          const branchesInTier = Math.max(4, Math.round(THREE.MathUtils.lerp(9, 4, progress)));
+
+          for (let b = 0; b < branchesInTier; b++) {
+            const angle = (b / branchesInTier) * Math.PI * 2 + t * 0.52 + (rand() - 0.5) * 0.22;
+            const dirX = Math.cos(angle);
+            const dirZ = Math.sin(angle);
+
+            // Вигнута крива гілки: спочатку трохи вниз під вагою снігу, на кінці підіймається
+            const p0 = new THREE.Vector3(dirX * 0.12, yBase, dirZ * 0.12);
+            const p1 = new THREE.Vector3(
+              dirX * branchLen * 0.55,
+              yBase - 0.22 * (1 - progress * 0.5),
+              dirZ * branchLen * 0.55
+            );
+            const p2 = new THREE.Vector3(
+              dirX * branchLen,
+              yBase + 0.14 * (1 - progress * 0.4),
+              dirZ * branchLen
+            );
+
+            const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+            const branchRadius = THREE.MathUtils.lerp(0.065, 0.022, progress);
+            const branchGeo = new THREE.TubeGeometry(curve, 8, branchRadius, 6, false);
+            const branchMesh = new THREE.Mesh(branchGeo, trunkMat);
+            branchMesh.castShadow = true;
+            tree.add(branchMesh);
+
+            // Хвойні пучки вздовж вигнутої гілки
+            const tuftCount = progress < 0.65 ? 3 : 2;
+            for (let k = 1; k <= tuftCount; k++) {
+              const u = k / (tuftCount + 0.4);
+              const pt = curve.getPoint(u);
+
+              const tuftGroup = new THREE.Group();
+              tuftGroup.position.copy(pt);
+
+              // Кілька хвойних гілочок у кожному пучку
+              for (let f = -1; f <= 1; f++) {
+                const needleGeo = new THREE.ConeGeometry(
+                  THREE.MathUtils.lerp(0.32, 0.15, progress),
+                  THREE.MathUtils.lerp(0.75, 0.38, progress),
+                  7
+                );
+                const needleMesh = new THREE.Mesh(
+                  needleGeo,
+                  (t + b + f) % 2 === 0 ? needleMatPrimary : needleMatSecondary
+                );
+                needleMesh.rotation.z = -dirX * 1.15 + f * 0.42;
+                needleMesh.rotation.x = dirZ * 1.15 + f * 0.35;
+                needleMesh.castShadow = true;
+                tuftGroup.add(needleMesh);
+              }
+
+              // Невелика снігова подушка на верхній частині гілки
+              if (rand() < 0.52) {
+                const cap = new THREE.Mesh(
+                  new THREE.SphereGeometry(0.16 * (1 - progress * 0.45), 8, 6),
+                  needleSnowMat
+                );
+                cap.scale.set(1.2, 0.45, 1.2);
+                cap.position.y = 0.12;
+                tuftGroup.add(cap);
+              }
+
+              tree.add(tuftGroup);
+            }
+          }
+        }
+
+        // Верхівка ялинки
+        const topTip = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.85, 8),
+          needleMatSecondary
+        );
+        topTip.position.y = 5.75;
+        topTip.castShadow = true;
+        tree.add(topTip);
+
+        // Окремі нитки гірлянд, які вмикаються послідовно на старті
+        if (cfg.hasGarlands) {
+          const strandCount = 4;
+          for (let s = 0; s < strandCount; s++) {
+            const colorHex = garlandPalette[(s + cfg.colorShift) % garlandPalette.length];
+            const bulbMat = new THREE.MeshStandardMaterial({
+              color: colorHex,
+              emissive: new THREE.Color(colorHex),
+              emissiveIntensity: 0,
+              roughness: 0.25,
+              metalness: 0.1
+            });
+
+            const bulbs = [];
+            const startY = 1.45 + s * 0.95;
+            const turns = 1.45;
+            const bulbsInStrand = 14;
+
+            for (let i = 0; i < bulbsInStrand; i++) {
+              const frac = i / (bulbsInStrand - 1);
+              const by = startY + frac * 0.85;
+              const radiusAtY = Math.max(0.32, THREE.MathUtils.lerp(2.2, 0.45, (by - 1.1) / 4.5));
+              const theta = frac * Math.PI * 2 * turns + s * 1.5;
+
+              const bulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.068, 8, 8),
+                bulbMat
+              );
+              bulb.position.set(
+                Math.cos(theta) * radiusAtY,
+                by + Math.sin(frac * Math.PI * 4) * 0.05,
+                Math.sin(theta) * radiusAtY
+              );
+              bulb.scale.setScalar(0.001);
+              tree.add(bulb);
+
+              bulbs.push({
+                mesh: bulb,
+                phase: rand() * Math.PI * 2,
+                speed: 3.5 + rand() * 3.0
+              });
+            }
+
+            garlandStrings.push({
+              bulbs,
+              bulbMat,
+              colorHex,
+              // Різний час старту для кожної нитки на старті (від 0.8с до 4.4с)
+              startDelay: cfg.baseGarlandDelay + s * 0.78 + rand() * 0.28
+            });
+          }
+        }
+
+        scene.add(tree);
+      }
+
+      // Головні святкові ялинки та фонові ялинки вздовж вулиці
+      buildDetailedPineTree({ x: -5.4, z: -6.5, scale: 1.15, hasGarlands: true, colorShift: 0, baseGarlandDelay: 0.8 });
+      buildDetailedPineTree({ x: 5.5,  z: -6.2, scale: 1.12, hasGarlands: true, colorShift: 2, baseGarlandDelay: 1.15 });
+      buildDetailedPineTree({ x: -11.5, z: -12.0, scale: 0.96, hasGarlands: true, colorShift: 1, baseGarlandDelay: 1.55 });
+      buildDetailedPineTree({ x: 11.8,  z: -11.5, scale: 0.98, hasGarlands: true, colorShift: 3, baseGarlandDelay: 1.9 });
+      buildDetailedPineTree({ x: -2.2,  z: -13.5, scale: 0.78, hasGarlands: true, colorShift: 4, baseGarlandDelay: 2.25 });
+      buildDetailedPineTree({ x: 3.2,   z: -14.2, scale: 0.74, hasGarlands: false });
+      buildDetailedPineTree({ x: -19.5, z: -9.5, scale: 0.92, hasGarlands: false });
+      buildDetailedPineTree({ x: 20.2,  z: -9.0, scale: 0.90, hasGarlands: false });
+
+      // =========================================================================
+      // 6. М'ЯКИЙ СНІГОПАД
+      // =========================================================================
+      const snowCount = 1800;
+      const snowPositions = new Float32Array(snowCount * 3);
+      const snowSpeeds = new Float32Array(snowCount * 3);
+
+      for (let i = 0; i < snowCount; i++) {
+        snowPositions[i * 3] = (rand() - 0.5) * 68;
+        snowPositions[i * 3 + 1] = rand() * 28;
+        snowPositions[i * 3 + 2] = -36 + rand() * 58;
+
+        snowSpeeds[i * 3] = (rand() - 0.5) * 0.65;
+        snowSpeeds[i * 3 + 1] = 1.3 + rand() * 1.6;
+        snowSpeeds[i * 3 + 2] = (rand() - 0.5) * 0.65;
+      }
+
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+      const snowMat = new THREE.PointsMaterial({
+        color: 0xf8fbff,
+        size: 0.22,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      const snowPoints = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowPoints);
+
+      // =========================================================================
+      // 7. ДЕТАЛІЗОВАНИЙ 3D-САНТА В САНЯХ, ОЛЕНІ ТА ІСКРИСТИЙ ШЛЕЙФ
+      // =========================================================================
+      const santaRoot = new THREE.Group();
+      santaRoot.visible = false;
+      scene.add(santaRoot);
+
+      const sleighGroup = new THREE.Group();
+      santaRoot.add(sleighGroup);
+
+      const redSleighMat = new THREE.MeshStandardMaterial({
+        color: 0xb91c1c,
+        roughness: 0.35,
+        metalness: 0.25
+      });
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        roughness: 0.28,
+        metalness: 0.72
+      });
+      const furWhiteMat = new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.85
+      });
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: 0xf6c29b,
+        roughness: 0.65
+      });
+      const reindeerFurMat = new THREE.MeshStandardMaterial({
+        color: 0x7c4a27,
+        roughness: 0.82
+      });
+      const antlerMat = new THREE.MeshStandardMaterial({
+        color: 0xd6b88c,
+        roughness: 0.6
+      });
+      const rudolphNoseMat = new THREE.MeshStandardMaterial({
+        color: 0xff2a2a,
+        emissive: new THREE.Color(0xff1e1e),
+        emissiveIntensity: 2.2,
+        roughness: 0.2
+      });
+
+      // Полози саней
+      [-0.78, 0.78].forEach((rx) => {
+        const runnerCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(rx, 0.08, -1.65),
+          new THREE.Vector3(rx, 0.08, 1.45),
+          new THREE.Vector3(rx, 0.42, 1.95)
+        ]);
+        const runner = new THREE.Mesh(
+          new THREE.TubeGeometry(runnerCurve, 14, 0.055, 6, false),
+          goldTrimMat
+        );
+        sleighGroup.add(runner);
+
+        // Стійки полозів
+        [-0.95, 0.75].forEach((sz) => {
+          const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.035, 0.42, 6),
+            goldTrimMat
+          );
+          post.position.set(rx, 0.28, sz);
+          sleighGroup.add(post);
+        });
+      });
+
+      // Корпус саней (у локальних координатах ніс саней спрямований уздовж +Z)
+      const sleighTub = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.82, 2.75),
+        redSleighMat
+      );
+      sleighTub.position.set(0, 0.82, -0.1);
+      sleighGroup.add(sleighTub);
+
+      const sleighBack = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.72, 0.35),
+        redSleighMat
+      );
+      sleighBack.position.set(0, 1.32, -1.28);
+      sleighBack.rotation.x = -0.22;
+      sleighGroup.add(sleighBack);
+
+      const goldRim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.84, 0.1, 2.84),
+        goldTrimMat
+      );
+      goldRim.position.set(0, 1.22, -0.1);
+      sleighGroup.add(goldRim);
+
+      // Фігурка Санти в санях
+      const santaGroup = new THREE.Group();
+      santaGroup.position.set(0, 1.25, -0.25);
+      sleighGroup.add(santaGroup);
+
+      const santaCoat = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.52, 0.95, 12),
+        redSleighMat
+      );
+      santaCoat.position.y = 0.45;
+      santaGroup.add(santaCoat);
+
+      const santaBelt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.45, 0.14, 12),
+        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 })
+      );
+      santaBelt.position.y = 0.46;
+      santaGroup.add(santaBelt);
+
+      const santaHead = new THREE.Mesh(
+        new THREE.SphereGeometry(0.26, 12, 12),
+        skinMat
+      );
+      santaHead.position.y = 1.12;
+      santaGroup.add(santaHead);
+
+      const santaBeard = new THREE.Mesh(
+        new THREE.ConeGeometry(0.25, 0.45, 10),
+        furWhiteMat
+      );
+      santaBeard.rotation.x = Math.PI;
+      santaBeard.position.set(0, 0.9, 0.14);
+      santaGroup.add(santaBeard);
+
+      const santaHat = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28, 0.68, 12),
+        redSleighMat
+      );
+      santaHat.position.set(0, 1.56, -0.05);
+      santaHat.rotation.x = -0.35;
+      santaGroup.add(santaHat);
+
+      const hatPom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.09, 8, 8),
+        furWhiteMat
+      );
+      hatPom.position.set(0, 1.84, -0.22);
+      santaGroup.add(hatPom);
+
+      // Святкові пакунки в санях
+      const giftColors = [0x10b981, 0x3b82f6, 0xf59e0b, 0xec4899];
+      for (let g = 0; g < 4; g++) {
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(0.42, 0.36, 0.42),
+          new THREE.MeshStandardMaterial({ color: giftColors[g], roughness: 0.4 })
+        );
+        box.position.set((g % 2 === 0 ? -0.42 : 0.42), 1.36 + Math.floor(g / 2) * 0.26, -0.82);
+        sleighGroup.add(box);
+      }
+
+      // Побудова оленя (циліндр + сферичні торці для повної сумісності з Three.js r128)
+      const reindeers = [];
+
+      function buildReindeer(isRudolph, phase) {
+        const dGroup = new THREE.Group();
+
+        const bodyGroup = new THREE.Group();
+        bodyGroup.position.set(0, 0.65, 0);
+        bodyGroup.rotation.x = Math.PI / 2;
+
+        const r = 0.23;
+        const len = 0.78;
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), reindeerFurMat);
+        bodyGroup.add(cyl);
+
+        const capFront = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), reindeerFurMat);
+        capFront.position.y = len / 2;
+        bodyGroup.add(capFront);
+
+        const capBack = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), reindeerFurMat);
+        capBack.position.y = -len / 2;
+        bodyGroup.add(capBack);
+
+        dGroup.add(bodyGroup);
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.48, 8), reindeerFurMat);
+        neck.position.set(0, 0.96, 0.5);
+        neck.rotation.x = 0.5;
+        dGroup.add(neck);
+
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.48), reindeerFurMat);
+        head.position.set(0, 1.22, 0.78);
+        head.rotation.x = 0.15;
+        dGroup.add(head);
+
+        const nose = new THREE.Mesh(
+          new THREE.SphereGeometry(0.065, 8, 8),
+          isRudolph ? rudolphNoseMat : new THREE.MeshStandardMaterial({ color: 0x1f2937 })
+        );
+        nose.position.set(0, 1.21, 1.04);
+        dGroup.add(nose);
+
+        [-1, 1].forEach((side) => {
+          const antlerCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.11, 1.32, 0.72),
+            new THREE.Vector3(side * 0.32, 1.62, 0.64),
+            new THREE.Vector3(side * 0.45, 1.84, 0.78)
+          ]);
+          dGroup.add(new THREE.Mesh(new THREE.TubeGeometry(antlerCurve, 8, 0.025, 5, false), antlerMat));
+        });
+
+        const legs = [];
+        const legOffsets = [
+          [-0.14, 0.38],
+          [0.14, 0.38],
+          [-0.14, -0.38],
+          [0.14, -0.38]
+        ];
+        legOffsets.forEach(([lx, lz], idx) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(lx, 0.48, lz);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.03, 0.5, 6), antlerMat);
+          leg.position.y = -0.24;
+          pivot.add(leg);
+          dGroup.add(pivot);
+          legs.push({ pivot, phase: phase + idx * 0.85 });
+        });
+
+        reindeers.push({ group: dGroup, legs, baseY: 0 });
+        return dGroup;
+      }
+
+      const deerFormation = [
+        { x: -0.52, y: 0.1,  z: 2.7, rudolph: false, phase: 0.0 },
+        { x:  0.52, y: 0.1,  z: 2.7, rudolph: false, phase: 1.5 },
+        { x: -0.46, y: 0.25, z: 4.8, rudolph: false, phase: 0.8 },
+        { x:  0.46, y: 0.25, z: 4.8, rudolph: false, phase: 2.2 },
+        { x:  0.0,  y: 0.4,  z: 6.8, rudolph: true,  phase: 1.2 }
+      ];
+
+      const reinsMat = new THREE.LineBasicMaterial({
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.65
+      });
+
+      deerFormation.forEach((df) => {
+        const deer = buildReindeer(df.rudolph, df.phase);
+        deer.position.set(df.x, df.y, df.z);
+        deer.baseY = df.y;
+        santaRoot.add(deer);
+
+        const reinGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(df.x * 0.45, 1.35, 1.15),
+          new THREE.Vector3(df.x, df.y + 1.15, df.z + 0.72)
+        ]);
+        santaRoot.add(new THREE.Line(reinGeo, reinsMat));
+      });
+
+      // Іскристий шлейф за санями
+      const sparkCount = 520;
+      const sparkPositions = new Float32Array(sparkCount * 3);
+      const sparkVelocities = new Float32Array(sparkCount * 3);
+      const sparkLife = new Float32Array(sparkCount);
+
+      for (let i = 0; i < sparkCount; i++) {
+        sparkPositions[i * 3 + 1] = -999;
+        sparkLife[i] = 0;
+      }
+
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+      const sparkMat = new THREE.PointsMaterial({
+        color: 0xffe082,
+        size: 0.42,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sparkPoints = new THREE.Points(sparkGeo, sparkMat);
+      sparkPoints.frustumCulled = false;
+      scene.add(sparkPoints);
+
+      let sparkCursor = 0;
+
+      // Траєкторія прольоту попереду фонових будинків на добре помітній висоті
+      function getSantaFlightPos(t01) {
+        const x = THREE.MathUtils.lerp(-34, 34, t01);
+        const y = 9.8 + Math.sin(t01 * Math.PI) * 4.4;
+        const z = -6.5 + Math.sin(t01 * Math.PI * 1.15) * 4.5;
+        return new THREE.Vector3(x, y, z);
+      }
+
+      // =========================================================================
+      // 8. ПОСЛІДОВНІСТЬ НА СТАРТІ ТА ТАЙМЕР ПОЛЬОТУ САНТИ (КОЖНІ 10 СЕКУНД)
+      // =========================================================================
+      const bannerEl = document.getElementById('greeting-banner');
+      const timerTextEl = document.getElementById('santa-timer-text');
+      const santaDotEl = document.getElementById('santa-dot');
+
+      const CYCLE_SECONDS = 10.0;
+      const FLIGHT_SECONDS = 5.2;
+
+      let elapsed = 0;
+      let introStart = 0;
+      let titleRevealed = false;
+      let titleTimerId = null;
+
+      function startSequence() {
+        introStart = elapsed;
+        titleRevealed = false;
+        bannerEl.classList.remove('visible');
+
+        if (titleTimerId) {
+          clearTimeout(titleTimerId);
+          titleTimerId = null;
+        }
+
+        // На старті гірлянди вимкнені
+        garlandStrings.forEach((strand) => {
+          strand.bulbMat.emissiveIntensity = 0;
+          strand.bulbs.forEach((b) => b.mesh.scale.setScalar(0.001));
+        });
+
+        // Плавна поява напису «З новим роком SYM sqad» після вмикання ниток гірлянд
+        titleTimerId = setTimeout(() => {
+          titleRevealed = true;
+          bannerEl.classList.add('visible');
+        }, 4100);
+      }
+
+      startSequence();
+
+      function updateStartupAndGarlands(now) {
+        const introAge = now - introStart;
+
+        // Плавне наростання освітлення з напівтемряви на старті
+        const lightFactor = THREE.MathUtils.clamp(introAge / 3.0, 0.25, 1.0);
+        hemiLight.intensity = 0.45 * lightFactor;
+        moonLight.intensity = 1.35 * lightFactor;
+        streetWarmLight.intensity = 1.8 * lightFactor;
+
+        // Кожна нитка вмикається у свій момент з легким мерехтінням
+        garlandStrings.forEach((strand) => {
+          const strandAge = introAge - strand.startDelay;
+          if (strandAge <= 0) {
+            strand.bulbMat.emissiveIntensity = 0;
+            return;
+          }
+
+          const ramp = THREE.MathUtils.clamp(strandAge / 0.85, 0, 1);
+          const flicker = 0.85 + 0.15 * Math.sin(now * 6.5 + strand.startDelay * 4.0);
+          strand.bulbMat.emissiveIntensity = ramp * 1.9 * flicker;
+
+          strand.bulbs.forEach((b) => {
+            const tw = 0.72 + 0.28 * Math.sin(now * b.speed + b.phase);
+            b.mesh.scale.setScalar(ramp * (0.78 + 0.3 * tw));
+          });
+        });
+
+        // М'яке мерехтіння увімкнених вікон будинків
+        for (let i = 0; i < litWindowMaterials.length; i++) {
+          const item = litWindowMaterials[i];
+          item.mat.emissiveIntensity =
+            item.baseIntensity * (0.94 + 0.06 * Math.sin(now * 1.6 + item.phase));
+        }
+      }
+
+      function updateSantaFlight(now, dt) {
+        const cyclePos = now % CYCLE_SECONDS;
+        const flying = cyclePos <= FLIGHT_SECONDS;
+        santaRoot.visible = flying;
+
+        if (flying) {
+          const u = cyclePos / FLIGHT_SECONDS;
+          const pos = getSantaFlightPos(u);
+          const nextPos = getSantaFlightPos(Math.min(1, u + 0.02));
+
+          santaRoot.position.copy(pos);
+          const dir = new THREE.Vector3().subVectors(nextPos, pos).normalize();
+          santaRoot.lookAt(pos.clone().add(dir));
+
+          sleighGroup.rotation.z = Math.sin(now * 6.0) * 0.05;
+          reindeers.forEach((d, idx) => {
+            d.group.position.y = d.baseY + Math.sin(now * 9.0 + idx * 0.8) * 0.12;
+            d.legs.forEach((lg) => {
+              lg.pivot.rotation.x = Math.sin(now * 12.5 + lg.phase) * 0.6;
+            });
+          });
+
+          // Генеруємо іскри позаду саней
+          santaRoot.updateMatrixWorld();
+          const tailWorld = new THREE.Vector3(0, 0.65, -1.55).applyMatrix4(santaRoot.matrixWorld);
+
+          for (let k = 0; k < 9; k++) {
+            const idx = sparkCursor % sparkCount;
+            sparkCursor++;
+
+            sparkPositions[idx * 3] = tailWorld.x + (rand() - 0.5) * 0.8;
+            sparkPositions[idx * 3 + 1] = tailWorld.y + (rand() - 0.5) * 0.5;
+            sparkPositions[idx * 3 + 2] = tailWorld.z + (rand() - 0.5) * 0.8;
+
+            sparkVelocities[idx * 3] = -dir.x * 1.6 + (rand() - 0.5) * 0.9;
+            sparkVelocities[idx * 3 + 1] = -0.6 - rand() * 0.8;
+            sparkVelocities[idx * 3 + 2] = -dir.z * 1.6 + (rand() - 0.5) * 0.9;
+
+            sparkLife[idx] = 0.85 + rand() * 0.55;
+          }
+
+          santaDotEl.style.background = '#34d399';
+          santaDotEl.style.boxShadow = '0 0 10px #34d399';
+          timerTextEl.textContent = 'Санта в санях з оленями пролітає небом!';
+        } else {
+          const leftSec = Math.max(1, Math.ceil(CYCLE_SECONDS - cyclePos));
+          santaDotEl.style.background = '#fbbf24';
+          santaDotEl.style.boxShadow = '0 0 10px #fbbf24';
+          timerTextEl.textContent = `Проліт Санти кожні 10 с • наступний через ${leftSec} с`;
+        }
+
+        // Рух та згасання іскор
+        for (let i = 0; i < sparkCount; i++) {
+          if (sparkLife[i] > 0) {
+            sparkLife[i] -= dt;
+            sparkPositions[i * 3] += sparkVelocities[i * 3] * dt;
+            sparkPositions[i * 3 + 1] += sparkVelocities[i * 3 + 1] * dt;
+            sparkPositions[i * 3 + 2] += sparkVelocities[i * 3 + 2] * dt;
+            sparkVelocities[i * 3 + 1] -= 0.45 * dt;
+
+            if (sparkLife[i] <= 0) {
+              sparkPositions[i * 3 + 1] = -999;
+            }
+          }
+        }
+        sparkGeo.attributes.position.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 9. КНОПКИ ТА АДАПТАЦІЯ ДО РОЗМІРУ ЕКРАНА
+      // =========================================================================
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        startSequence();
+      });
+
+      document.getElementById('btn-santa-now').addEventListener('click', () => {
+        // Зсуваємо elapsed так, щоб поточна фаза циклу опинилась на початку польоту
+        const currentCycleBase = Math.floor(elapsed / CYCLE_SECONDS) * CYCLE_SECONDS;
+        elapsed = currentCycleBase + 0.02;
+      });
+
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        camState.userMoved = false;
+        camState.target.copy(DEFAULT_CAM_TARGET);
+        camera.position.copy(DEFAULT_CAM_POS);
+        syncSphericalFromCamera();
+        applySphericalToCamera();
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      });
+
+      // =========================================================================
+      // 10. ГОЛОВНИЙ ЦИКЛ АНІМАЦІЇ
+      // =========================================================================
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min(clock.getDelta(), 0.05);
+        elapsed += dt;
+
+        // М'який дрейф камери, якщо користувач не перетягує її
+        if (!camState.isDragging && !camState.userMoved) {
+          camState.spherical.theta = Math.sin(elapsed * 0.16) * 0.14;
+          camState.spherical.phi = Math.PI * 0.425 + Math.cos(elapsed * 0.12) * 0.022;
+          applySphericalToCamera();
+        }
+
+        // Падіння сніжинок
+        const sAttr = snowGeo.attributes.position;
+        for (let i = 0; i < snowCount; i++) {
+          let x = sAttr.getX(i) + (snowSpeeds[i * 3] + Math.sin(elapsed * 0.9 + i) * 0.25) * dt;
+          let y = sAttr.getY(i) - snowSpeeds[i * 3 + 1] * dt;
+          let z = sAttr.getZ(i) + (snowSpeeds[i * 3 + 2] + Math.cos(elapsed * 0.8 + i) * 0.25) * dt;
+
+          if (y < -0.5) {
+            y = 26 + rand() * 3;
+            x = (rand() - 0.5) * 68;
+            z = -36 + rand() * 58;
+          }
+          sAttr.setXYZ(i, x, y, z);
+        }
+        sAttr.needsUpdate = true;
+
+        stars.rotation.y = elapsed * 0.005;
+
+        updateStartupAndGarlands(elapsed);
+        updateSantaFlight(elapsed, dt);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('load', () => {
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
